@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 const patchSchema = z.object({
-  title: z.string().min(1).max(200), contract_type: z.string().min(1).max(100),
+  title: z.string().min(1).max(200), contract_type: z.string().min(1).max(100), business_unit: z.enum(["recruit_consulting", "consulting", "placement", "other"]),
   counterparty: z.string().max(200).nullable(), amount: z.number().nonnegative().nullable(),
   signed_on: d, start_date: d, end_date: d, cancel_notice_deadline: d, auto_renew: z.boolean(),
   status: z.enum(["draft","in_review","pending_approval","approved","sent","signed","active","expired","terminated"]),

@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
-import { fieldCls } from "@/lib/utils";
+import { fieldCls, BUSINESS_UNITS } from "@/lib/utils";
 import { templateVariables } from "@/lib/docx";
 import { createDraftContract } from "../actions";
 
@@ -37,6 +37,11 @@ export default async function DraftPage({ searchParams }: { searchParams: Promis
             <input type="hidden" name="template_id" value={selected.id} />
             <input type="hidden" name="contract_type" value={selected.contract_type} />
             <label className="block space-y-1 text-sm"><span className="font-medium">件名 *</span><input name="title" required className={fieldCls} defaultValue={selected.name} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">部門種別 *</span>
+              <select name="business_unit" required defaultValue="" className={fieldCls}>
+                <option value="" disabled>選択してください</option>
+                {BUSINESS_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+              </select></label>
             <label className="block space-y-1 text-sm"><span className="font-medium">契約相手</span><input name="counterparty" className={fieldCls} /></label>
             {vars.map((v) => (
               <label key={v} className="block space-y-1 text-sm"><span className="font-medium">{v}</span><input name={`var_${v}`} className={fieldCls} /></label>
@@ -54,7 +59,12 @@ export default async function DraftPage({ searchParams }: { searchParams: Promis
           {selected && <input type="hidden" name="template_id" value={selected.id} />}
           <label className="block space-y-1 text-sm"><span className="font-medium">件名 *</span><input name="title" required className={fieldCls} /></label>
           <label className="block space-y-1 text-sm"><span className="font-medium">契約類型 *</span><input name="contract_type" required defaultValue={selected?.contract_type} className={fieldCls} /></label>
-          <label className="block space-y-1 text-sm"><span className="font-medium">契約相手</span><input name="counterparty" className={fieldCls} /></label>
+          <label className="block space-y-1 text-sm"><span className="font-medium">部門種別 *</span>
+            <select name="business_unit" required defaultValue="" className={fieldCls}>
+              <option value="" disabled>選択してください</option>
+              {BUSINESS_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+            </select></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">契約相手</span><input name="counterparty" className={fieldCls} /></label>
           <label className="block space-y-1 text-sm"><span className="font-medium">契約条件(金額・期間・支払条件・特約など)</span>
             <textarea name="conditions" rows={6} className={fieldCls} placeholder="例: 業務委託、期間6か月、月額50万円、成果物の著作権は委託者に帰属…" /></label>
           <Button type="submit">AIで生成して作成</Button>

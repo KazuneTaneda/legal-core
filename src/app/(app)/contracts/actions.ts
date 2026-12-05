@@ -13,6 +13,7 @@ const opt = (s: z.ZodString) => z.preprocess((v) => (v === "" || v == null ? und
 const contractSchema = z.object({
   title: z.string().min(1, "件名は必須です").max(200),
   contract_type: z.string().min(1, "契約類型は必須です").max(100),
+  business_unit: z.enum(["recruit_consulting", "consulting", "placement", "other"], { message: "部門種別を選択してください" }),
   counterparty: opt(z.string().max(200)),
   amount: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().nonnegative().optional()),
   signed_on: opt(z.string()), start_date: opt(z.string()), end_date: opt(z.string()),
@@ -126,6 +127,8 @@ export async function createDraftContract(formData: FormData) {
   const { supabase, user, profile } = await requireUser();
   const title = z.string().min(1).max(200).parse(formData.get("title"));
   const contract_type = z.string().min(1).max(100).parse(formData.get("contract_type"));
+  const business_unit = z.enum(["recruit_consulting", "consulting", "placement", "other"], { message: "部門種別を選択してください" })
+    .parse(formData.get("business_unit"));
   const counterparty = String(formData.get("counterparty") ?? "") || null;
   const templateId = String(formData.get("template_id") ?? "");
   const mode = String(formData.get("mode"));
@@ -144,7 +147,7 @@ export async function createDraftContract(formData: FormData) {
     body = fillTemplate(std, vars);
   }
   const { data: c, error } = await supabase.from("contracts").insert({
-    title, contract_type, counterparty, department_id: profile.department_id, owner_id: user.id, created_by: user.id,
+    title, contract_type, business_unit, counterparty, department_id: profile.department_id, owner_id: user.id, created_by: user.id,
   }).select("id").single();
   if (error || !c) throw new Error("契約の作成に失敗しました");
   const docx = await textToDocx(title, body);

@@ -6,6 +6,7 @@ const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish();
 const createSchema = z.object({
   title: z.string().min(1).max(200),
   contract_type: z.string().min(1).max(100),
+  business_unit: z.enum(["recruit_consulting", "consulting", "placement", "other"]).optional(),
   counterparty: z.string().max(200).nullish(),
   amount: z.number().nonnegative().nullish(),
   signed_on: d, start_date: d, end_date: d, cancel_notice_deadline: d,
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
     .limit(Math.min(Number(u.get("limit") ?? 50) || 50, 200));
   if (ids) q = q.in("id", ids);
   if (u.get("status")) q = q.eq("status", u.get("status")!);
+  if (u.get("business_unit")) q = q.eq("business_unit", u.get("business_unit")!);
   const { data, error } = await q;
   if (error) return err("取得に失敗しました", 500);
   await auditApi(a.client.name, "api.contracts.list");

@@ -1,4 +1,4 @@
-import { fieldCls } from "@/lib/utils";
+import { fieldCls, BUSINESS_UNITS } from "@/lib/utils";
 
 type C = Partial<Record<string, string | number | boolean | null>>;
 
@@ -11,6 +11,12 @@ export function ContractFields({ c = {} }: { c?: C }) {
     <div className="grid gap-3 sm:grid-cols-2">
       <L label="件名 *"><input name="title" required defaultValue={v("title")} className={fieldCls} /></L>
       <L label="契約類型 *"><input name="contract_type" required defaultValue={v("contract_type")} placeholder="業務委託 / NDA / 売買 など" className={fieldCls} /></L>
+      <L label="部門種別 *">
+        <select name="business_unit" required defaultValue={v("business_unit")} className={fieldCls}>
+          <option value="" disabled>選択してください</option>
+          {BUSINESS_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
+        </select>
+      </L>
       <L label="契約相手"><input name="counterparty" defaultValue={v("counterparty")} className={fieldCls} /></L>
       <L label="契約金額(円)"><input name="amount" type="number" min="0" step="1" defaultValue={v("amount")} className={fieldCls} /></L>
       <L label="締結日"><input name="signed_on" type="date" defaultValue={v("signed_on")} className={fieldCls} /></L>

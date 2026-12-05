@@ -32,4 +32,4 @@ export async function findContract(idOrNo: string, columns = "*") {
 }
 
 export const PUBLIC_COLUMNS =
-  "id, contract_no, title, contract_type, counterparty, amount, currency, signed_on, start_date, end_date, auto_renew, cancel_notice_deadline, department_id, owner_id, status, created_at, updated_at";
+  "id, contract_no, title, contract_type, business_unit, counterparty, amount, currency, signed_on, start_date, end_date, auto_renew, cancel_notice_deadline, department_id, owner_id, status, created_at, updated_at";
