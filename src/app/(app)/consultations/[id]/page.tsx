@@ -6,10 +6,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fieldCls } from "@/lib/utils";
-import { addEntry, aiSummarize, setConsultationStatus } from "../actions";
+import { PRIORITY_LABEL } from "@/lib/review";
+import { addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion } from "../actions";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 const K: Record<string, string> = { question: "相談", lawyer_answer: "弁護士回答", action: "対応・修正履歴", note: "メモ" };
 
 export default async function ConsultationDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +19,14 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
   const { data: c } = await supabase.from("consultations").select("*").eq("id", id).single();
   if (!c) notFound();
   const { data: entries } = await supabase.from("consultation_entries").select("*").eq("consultation_id", id).order("created_at");
+  const [{ data: cfiles }, { data: requests }, { data: contractList }, { data: templateList }, { data: lawyerList }] = await Promise.all([
+    supabase.from("consultation_files").select("id, file_name, created_at").eq("consultation_id", id).order("created_at"),
+    supabase.from("lawyer_requests").select("id, version, body, ai_generated, created_at").eq("consultation_id", id).order("version", { ascending: false }),
+    supabase.from("contracts").select("id, contract_no, title").order("created_at", { ascending: false }).limit(300),
+    supabase.from("templates").select("id, name").order("name"),
+    supabase.from("advisory_lawyers").select("id, firm_name, lawyer_name").eq("active", true).order("created_at"),
+  ]);
+  const latest = requests?.[0];
   const { data: contract } = c.contract_id
     ? await supabase.from("contracts").select("id, title, contract_no").eq("id", c.contract_id).single()
     : { data: null };
@@ -34,6 +43,77 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           {lawyer.phone && `・TEL ${lawyer.phone}`}{lawyer.email && `・${lawyer.email}`}{lawyer.address && `・${lawyer.address}`}</p>
       )}
       {contract && <p className="text-sm">関連契約: <Link className="text-blue-700 underline" href={`/contracts/${contract.id}`}>{contract.contract_no} {contract.title}</Link>(契約書はこちらから参照・添付確認)</p>}
+      <Card className="space-y-3">
+        <h2 className="font-semibold">相談の設定・添付資料</h2>
+        <form action={updateConsultationInfo.bind(null, id)} className="space-y-3 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="font-medium">対象の契約</span>
+              <select name="contract_id" defaultValue={c.contract_id ?? ""} className={fieldCls}>
+                <option value="">(紐づけなし)</option>
+                {(contractList ?? []).map((k) => <option key={k.id} value={k.id}>{k.contract_no} {k.title}</option>)}
+              </select></label>
+            <label className="space-y-1"><span className="font-medium">対象のひな形</span>
+              <select name="template_id" defaultValue={c.template_id ?? ""} className={fieldCls}>
+                <option value="">(なし)</option>
+                {(templateList ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select></label>
+            <label className="space-y-1"><span className="font-medium">相談先の顧問弁護士</span>
+              <select name="advisory_lawyer_id" defaultValue={c.advisory_lawyer_id ?? ""} className={fieldCls}>
+                <option value="">(未選択)</option>
+                {(lawyerList ?? []).map((l) => <option key={l.id} value={l.id}>{l.firm_name}/{l.lawyer_name}</option>)}
+              </select></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1"><span className="font-medium">優先度</span>
+                <select name="priority" defaultValue={c.priority} className={fieldCls}>
+                  {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select></label>
+              <label className="space-y-1"><span className="font-medium">希望回答期限</span><input type="date" name="desired_deadline" defaultValue={c.desired_deadline ?? ""} className={fieldCls} /></label>
+            </div>
+          </div>
+          <label className="block space-y-1"><span className="font-medium">懸念点・弁護士に確認したいこと</span>
+            <textarea name="concerns" rows={5} defaultValue={c.concerns ?? ""} className={fieldCls} /></label>
+          <Button type="submit">設定を保存</Button>
+        </form>
+        <div className="space-y-2 border-t pt-3 text-sm">
+          <h3 className="font-medium">添付資料(この相談に直接添付したもの)</h3>
+          <ul>
+            {(cfiles ?? []).map((f) => <li key={f.id} className="flex justify-between py-1">{f.file_name}<a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a></li>)}
+            {!cfiles?.length && <li className="text-neutral-500">なし</li>}
+          </ul>
+          <form action={uploadConsultationFile.bind(null, id)} className="flex flex-wrap items-center gap-2">
+            <input type="file" name="files" multiple required accept=".docx,.pdf,.txt" />
+            <Button variant="outline" type="submit">追加</Button>
+          </form>
+          <p className="text-xs text-neutral-500">同一内容のファイルは重複保存されません。契約に紐づけた契約書の本文も、依頼書の材料になります。</p>
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">弁護士向け依頼書</h2>
+          <form action={generateRequest.bind(null, id)}><Button type="submit">AIで依頼書を作成(30秒〜1分)</Button></form>
+        </div>
+        <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+          契約書本文・添付資料・ひな形・AIレビューの指摘を材料に、下書きを作ります。{AI_DISCLAIMER}
+          個人情報(メール・電話)は伏せて外部AIへ送信されます。<b>この画面から弁護士へ自動送信はしません。</b>内容を確認し、Wordをダウンロードして、ご自身で送付してください。
+        </p>
+        {latest ? (
+          <form action={saveRequestVersion.bind(null, id)} className="space-y-2">
+            <p className="text-xs text-neutral-500">v{latest.version}({latest.ai_generated ? "AI下書き" : "編集済み"})・{new Date(latest.created_at).toLocaleString("ja-JP")}</p>
+            <textarea name="body" rows={22} defaultValue={latest.body} className={fieldCls + " font-mono text-xs"} />
+            <div className="flex items-center gap-3 text-sm">
+              <Button type="submit">編集内容を新バージョンとして保存</Button>
+              <a className="text-blue-700 underline" href={`/consultations/${id}/request/${latest.id}`}>Wordでダウンロード(v{latest.version})</a>
+            </div>
+          </form>
+        ) : <p className="text-sm text-neutral-500">まだ作成されていません。</p>}
+        {(requests?.length ?? 0) > 1 && (
+          <details className="text-sm"><summary className="cursor-pointer">過去のバージョン</summary>
+            <ul className="mt-1">{requests!.slice(1).map((r) => <li key={r.id}>v{r.version}・{new Date(r.created_at).toLocaleString("ja-JP")}・<a className="text-blue-700 underline" href={`/consultations/${id}/request/${r.id}`}>Word</a></li>)}</ul>
+          </details>
+        )}
+      </Card>
+
       <Card className="space-y-2">
         <div className="flex items-center justify-between"><h2 className="font-semibold">AIによる相談内容の整理</h2>
           <form action={aiSummarize.bind(null, id)}><Button variant="outline" type="submit">AIで整理(個人情報はマスキング)</Button></form></div>

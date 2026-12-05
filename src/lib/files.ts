@@ -65,3 +65,33 @@ export async function signedUrl(storagePath: string, fileName: string) {
   if (error || !data) throw new Error("署名付きURLの発行に失敗しました");
   return data.signedUrl;
 }
+
+/** 相談に直接添付するファイル。同一内容は重複保存しない。呼び出し側で相談の閲覧権限を確認済みであること。 */
+export async function saveConsultationFile(
+  userClient: SupabaseClient,
+  userId: string,
+  consultationId: string,
+  file: { name: string; type: string; bytes: Buffer },
+) {
+  const lower = file.name.toLowerCase();
+  if (!ALLOWED.some((e) => lower.endsWith(e))) throw new Error("対応形式は Word(.docx)・PDF・テキストです");
+  if (file.bytes.length > MAX_BYTES) throw new Error("ファイルサイズは20MBまでです");
+  if (file.bytes.length === 0) throw new Error("空のファイルです");
+  const sha256 = createHash("sha256").update(file.bytes).digest("hex");
+  const { data: existing } = await userClient.from("consultation_files").select("id")
+    .eq("consultation_id", consultationId).eq("sha256", sha256).maybeSingle();
+  if (existing) return { id: existing.id as string, duplicated: true };
+
+  const safe = file.name.replace(/[^\w.\-぀-ヿ一-龯]/g, "_");
+  const storagePath = `consultations/${consultationId}/${sha256.slice(0, 16)}-${safe}`;
+  const { error: upErr } = await createAdminClient().storage.from(BUCKET).upload(storagePath, file.bytes, {
+    contentType: file.type || "application/octet-stream", upsert: false,
+  });
+  if (upErr && !/exists/i.test(upErr.message)) throw new Error("ファイル保存に失敗しました");
+  const { data, error } = await userClient.from("consultation_files").insert({
+    consultation_id: consultationId, storage_path: storagePath, file_name: file.name,
+    mime_type: file.type, sha256, uploaded_by: userId,
+  }).select("id").single();
+  if (error) throw new Error("ファイル情報の保存に失敗しました(権限がない可能性があります)");
+  return { id: data.id as string, duplicated: false };
+}

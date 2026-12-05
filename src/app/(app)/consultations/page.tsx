@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fieldCls } from "@/lib/utils";
+import { PRIORITY_LABEL } from "@/lib/review";
 import { createConsultation } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,8 @@ export default async function Consultations({ searchParams }: { searchParams: Pr
   }
   const { data: list } = await query;
   const { data: lawyers } = await supabase.from("advisory_lawyers").select("id, firm_name, lawyer_name").eq("active", true).order("created_at");
+  const { data: contracts } = await supabase.from("contracts").select("id, contract_no, title").order("created_at", { ascending: false }).limit(300);
+  const { data: templates } = await supabase.from("templates").select("id, name").order("name");
 
   return (
     <div className="space-y-4">
@@ -45,14 +48,35 @@ export default async function Consultations({ searchParams }: { searchParams: Pr
       <Card className="space-y-3">
         <h2 className="font-semibold">相談を作成</h2>
         <form action={createConsultation} className="space-y-3 text-sm">
-          {contract && <input type="hidden" name="contract_id" value={contract} />}
-          {contract && <p className="text-xs text-neutral-500">契約に紐づけて作成します(契約書は契約詳細から参照できます)。</p>}
-          <select name="advisory_lawyer_id" className={fieldCls}>
-            <option value="">相談先の顧問弁護士(任意)</option>
-            {(lawyers ?? []).map((l) => <option key={l.id} value={l.id}>{l.firm_name}/{l.lawyer_name}</option>)}
-          </select>
           <input name="title" required placeholder="件名" className={fieldCls} />
-          <textarea name="body" required rows={6} placeholder="相談内容" className={fieldCls} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="font-medium">対象の契約(登録済みの契約書)</span>
+              <select name="contract_id" defaultValue={contract ?? ""} className={fieldCls}>
+                <option value="">(紐づけなし)</option>
+                {(contracts ?? []).map((c) => <option key={c.id} value={c.id}>{c.contract_no} {c.title}</option>)}
+              </select></label>
+            <label className="space-y-1"><span className="font-medium">対象のひな形</span>
+              <select name="template_id" className={fieldCls}>
+                <option value="">(なし)</option>
+                {(templates ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select></label>
+            <label className="space-y-1"><span className="font-medium">相談先の顧問弁護士</span>
+              <select name="advisory_lawyer_id" className={fieldCls}>
+                <option value="">(未選択)</option>
+                {(lawyers ?? []).map((l) => <option key={l.id} value={l.id}>{l.firm_name}/{l.lawyer_name}</option>)}
+              </select></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1"><span className="font-medium">優先度</span>
+                <select name="priority" defaultValue="normal" className={fieldCls}>
+                  {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select></label>
+              <label className="space-y-1"><span className="font-medium">希望回答期限</span><input type="date" name="desired_deadline" className={fieldCls} /></label>
+            </div>
+          </div>
+          <textarea name="body" required rows={4} placeholder="相談内容(経緯・状況)" className={fieldCls} />
+          <textarea name="concerns" rows={4} placeholder="懸念点・弁護士に確認したいこと(依頼書の材料になります)" className={fieldCls} />
+          <label className="block space-y-1"><span className="font-medium">資料を添付(Word/PDF、複数可)</span>
+            <input type="file" name="files" multiple accept=".docx,.pdf,.txt" className="block" /></label>
           <Button type="submit">作成</Button>
         </form>
       </Card>
