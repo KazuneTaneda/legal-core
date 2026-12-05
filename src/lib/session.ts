@@ -1,0 +1,21 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type Role = "admin" | "legal" | "manager" | "member";
+
+/** ログイン必須。未ログイン/無効ユーザーは /login へ。 */
+export async function requireUser() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, display_name, role, department_id, active")
+    .eq("id", user.id)
+    .single();
+  if (!profile || !profile.active) redirect("/login");
+  return { supabase, user, profile: profile as typeof profile & { role: Role } };
+}
+
+export const isLegal = (role: Role) => role === "admin" || role === "legal";

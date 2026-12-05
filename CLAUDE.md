@@ -21,3 +21,7 @@ Next.js 15 (App Router) / TypeScript / Tailwind / shadcn互換UI / Supabase (Pos
 
 ## 承認が必要な操作
 DBの破壊的変更、本番へのマイグレーション適用、契約書の外部送信、課金が発生する操作。
+
+## DB運用メモ
+- このSupabaseプロジェクトはテーブルに自動GRANTされない。**新テーブルを作るマイグレーションでは、RLSと同時に `grant ... to authenticated / service_role` を必ず書く**(anonには付与しない)。
+- 権限・RLSの検証は、トランザクション内でテストユーザーを作り、最後に例外でロールバックして本番に何も残さない方式で行う。
