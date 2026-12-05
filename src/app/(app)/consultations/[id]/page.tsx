@@ -77,7 +77,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
         <div className="space-y-2 border-t pt-3 text-sm">
           <h3 className="font-medium">添付資料(この相談に直接添付したもの)</h3>
           <ul>
-            {(cfiles ?? []).map((f) => <li key={f.id} className="flex justify-between py-1">{f.file_name}<a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a></li>)}
+            {(cfiles ?? []).map((f) => <li key={f.id} className="flex flex-wrap justify-between gap-x-3 py-1.5"><span className="min-w-0 break-all">{f.file_name}</span><a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a></li>)}
             {!cfiles?.length && <li className="text-neutral-500">なし</li>}
           </ul>
           <form action={uploadConsultationFile.bind(null, id)} className="flex flex-wrap items-center gap-2">
@@ -89,7 +89,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
       </Card>
 
       <Card className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">弁護士向け依頼書</h2>
           <form action={generateRequest.bind(null, id)}><Button type="submit">AIで依頼書を作成(30秒〜1分)</Button></form>
         </div>
@@ -101,7 +101,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           <form action={saveRequestVersion.bind(null, id)} className="space-y-2">
             <p className="text-xs text-neutral-500">v{latest.version}({latest.ai_generated ? "AI下書き" : "編集済み"})・{new Date(latest.created_at).toLocaleString("ja-JP")}</p>
             <textarea name="body" rows={22} defaultValue={latest.body} className={fieldCls + " font-mono text-xs"} />
-            <div className="flex items-center gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               <Button type="submit">編集内容を新バージョンとして保存</Button>
               <a className="text-blue-700 underline" href={`/consultations/${id}/request/${latest.id}`}>Wordでダウンロード(v{latest.version})</a>
             </div>
@@ -115,7 +115,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
       </Card>
 
       <Card className="space-y-2">
-        <div className="flex items-center justify-between"><h2 className="font-semibold">AIによる相談内容の整理</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">AIによる相談内容の整理</h2>
           <form action={aiSummarize.bind(null, id)}><Button variant="outline" type="submit">AIで整理(個人情報はマスキング)</Button></form></div>
         <p className="text-xs text-amber-900">{AI_DISCLAIMER}</p>
         {c.ai_summary ? <pre className="whitespace-pre-wrap font-sans text-sm">{c.ai_summary}</pre> : <p className="text-sm text-neutral-500">未実行</p>}
@@ -131,8 +131,8 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           ))}
         </ul>
         <form action={addEntry.bind(null, id)} className="space-y-2 text-sm">
-          <div className="flex gap-2">
-            <select name="kind" className={fieldCls + " max-w-[11rem]"}>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select name="kind" className={fieldCls + " sm:max-w-[11rem]"}>
               <option value="lawyer_answer">弁護士回答を記録</option><option value="action">対応・修正を記録</option><option value="note">メモ</option><option value="question">追加の質問</option>
             </select>
             <input name="lawyer_name" placeholder="弁護士名(回答の場合)" className={fieldCls} />
@@ -140,7 +140,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           <textarea name="body" required rows={4} className={fieldCls} />
           <Button type="submit">記録</Button>
         </form>
-        <div className="flex gap-2 text-sm">
+        <div className="flex flex-wrap gap-2 text-sm">
           <form action={setConsultationStatus.bind(null, id, "closed")}><Button variant="outline" type="submit">完了にする</Button></form>
           <form action={setConsultationStatus.bind(null, id, "open")}><Button variant="outline" type="submit">対応中に戻す</Button></form>
         </div>

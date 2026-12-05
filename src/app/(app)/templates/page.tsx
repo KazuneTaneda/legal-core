@@ -17,7 +17,7 @@ export default async function TemplatesPage() {
       <Card>
         <ul className="divide-y text-sm">
           {(templates ?? []).map((t) => (
-            <li key={t.id} className="flex items-center justify-between py-2">
+            <li key={t.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2">
               <span>{t.name} <span className="text-neutral-500">v{t.version}・{t.contract_type}・変数 {Array.isArray(t.variables) ? t.variables.length : 0}個</span></span>
               <Link className="text-blue-700 underline" href={`/contracts/draft?template=${t.id}`}>このテンプレートで作成</Link>
             </li>

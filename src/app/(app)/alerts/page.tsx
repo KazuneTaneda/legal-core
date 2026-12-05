@@ -35,7 +35,7 @@ export default async function AlertsPage() {
         <h2 className="font-semibold">今後の期限</h2>
         <ul className="text-sm">
           {((upcoming ?? []) as unknown as Row[]).map((a) => (
-            <li key={a.id} className="flex justify-between border-b py-1">
+            <li key={a.id} className="flex flex-col gap-0.5 border-b py-2 sm:flex-row sm:justify-between sm:py-1">
               <span><Link className="text-blue-700 underline" href={`/contracts/${a.contract_id}`}>{title(a)?.title}</Link> {a.label}</span>
               <span className={days(a.due_date) <= 30 ? "font-semibold text-red-700" : ""}>{a.due_date}(あと{days(a.due_date)}日)</span>
             </li>

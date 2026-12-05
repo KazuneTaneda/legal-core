@@ -32,18 +32,18 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
     return s ? `/contracts?${s}` : "/contracts";
   };
   const tab = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-sm ${active ? "bg-neutral-900 text-white" : "bg-white hover:bg-neutral-100"}`;
+    `shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-sm sm:py-1 ${active ? "bg-neutral-900 text-white" : "bg-white hover:bg-neutral-100"}`;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">契約台帳</h1>
-        <div className="flex gap-2 text-sm">
-          <Link className="rounded-md bg-neutral-900 px-3 py-2 text-white" href="/contracts/new">既存契約を登録</Link>
-          <Link className="rounded-md border bg-white px-3 py-2" href="/contracts/draft">契約書を新規作成</Link>
+        <div className="flex w-full gap-2 text-sm sm:w-auto">
+          <Link className="flex-1 rounded-md bg-neutral-900 px-3 py-3 text-center text-white sm:flex-none sm:py-2" href="/contracts/new">既存契約を登録</Link>
+          <Link className="flex-1 rounded-md border bg-white px-3 py-3 text-center sm:flex-none sm:py-2" href="/contracts/draft">契約書を新規作成</Link>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
         <Link className={tab(!unit)} href={href()}>すべて({total})</Link>
         {BUSINESS_UNITS.map((u) => (
           <Link key={u.value} className={tab(unit === u.value)} href={href(u.value)}>{u.label}({counts[u.value] ?? 0})</Link>
@@ -52,14 +52,37 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
       <form className="flex max-w-2xl flex-wrap gap-2">
         {unit && <input type="hidden" name="unit" value={unit} />}
         <input name="q" defaultValue={q} placeholder="件名・相手方・契約IDで検索" className={fieldCls + " flex-1"} />
-        <select name="status" defaultValue={status ?? ""} className={fieldCls + " max-w-[12rem]"}>
+        <select name="status" defaultValue={status ?? ""} className={fieldCls + " sm:max-w-[12rem]"}>
           <option value="">すべての状態</option>
           {Object.entries(CONTRACT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button className="rounded-md border bg-white px-4 text-sm">絞り込み</button>
+        <button className="h-11 rounded-md border bg-white px-4 text-sm sm:h-auto">絞り込み</button>
       </form>
       {error && <p className="text-sm text-red-600">読み込みに失敗しました</p>}
-      <div className="overflow-x-auto rounded-xl border bg-white">
+      {/* スマホ: カード表示 */}
+      <ul className="space-y-3 md:hidden">
+        {(contracts ?? []).map((c) => (
+          <li key={c.id}>
+            <Link href={`/contracts/${c.id}`} className="block space-y-2 rounded-xl border bg-white p-4 active:bg-neutral-50">
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-medium leading-snug">{c.title}</span>
+                <Badge className="shrink-0">{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
+              </div>
+              <p className="text-xs text-neutral-500">{c.contract_no}・{BUSINESS_UNIT_LABEL[c.business_unit]}</p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                {c.counterparty && (<><dt className="text-neutral-500">相手方</dt><dd>{c.counterparty}</dd></>)}
+                {c.contract_type && (<><dt className="text-neutral-500">類型</dt><dd>{c.contract_type}</dd></>)}
+                {c.amount != null && (<><dt className="text-neutral-500">金額</dt><dd>{Number(c.amount).toLocaleString()}円</dd></>)}
+                {c.end_date && (<><dt className="text-neutral-500">終了日</dt><dd>{c.end_date}</dd></>)}
+                {c.cancel_notice_deadline && (<><dt className="text-neutral-500">解約通知</dt><dd>{c.cancel_notice_deadline}まで</dd></>)}
+              </dl>
+            </Link>
+          </li>
+        ))}
+        {(contracts ?? []).length === 0 && <li className="rounded-xl border bg-white p-6 text-center text-sm text-neutral-500">契約がありません</li>}
+      </ul>
+      {/* PC: 表 */}
+      <div className="hidden overflow-x-auto rounded-xl border bg-white md:block">
         <table className="w-full text-sm">
           <thead className="bg-neutral-100 text-left">
             <tr>{["契約ID", "件名", "部門", "類型", "相手方", "金額", "終了日", "解約通知期限", "状態"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}</tr>

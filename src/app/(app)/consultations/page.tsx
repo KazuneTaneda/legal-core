@@ -37,7 +37,7 @@ export default async function Consultations({ searchParams }: { searchParams: Pr
       <Card>
         <ul className="divide-y text-sm">
           {(list ?? []).map((c) => (
-            <li key={c.id} className="flex items-center justify-between py-2">
+            <li key={c.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2">
               <Link className="text-blue-700 underline" href={`/consultations/${c.id}`}>{c.title}</Link>
               <span className="flex items-center gap-2 text-neutral-500">{new Date(c.created_at).toLocaleDateString("ja-JP")}<Badge>{ST[c.status]}</Badge></span>
             </li>

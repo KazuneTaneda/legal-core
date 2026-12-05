@@ -49,7 +49,7 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs text-neutral-500">{c.contract_no}</p>
-          <h1 className="text-xl font-semibold">{c.title}</h1>
+          <h1 className="break-words text-xl font-semibold">{c.title}</h1>
         </div>
         <Badge>{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
       </div>
@@ -67,8 +67,8 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
       <Card className="space-y-3">
         <h2 className="font-semibold">社内承認・締結管理</h2>
         <p className="text-xs text-neutral-500">CloudSignとは手動連携です。送信・締結の状況はここで記録してください(送信対象の確定=「承認済み」)。</p>
-        <form action={setStatus.bind(null, id)} className="flex flex-wrap items-end gap-2 text-sm">
-          <select name="status" defaultValue={c.status} className={fieldCls + " max-w-xs"}>
+        <form action={setStatus.bind(null, id)} className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-end">
+          <select name="status" defaultValue={c.status} className={fieldCls + " sm:max-w-xs"}>
             {Object.entries(CONTRACT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <label className="space-y-1"><span className="block text-xs">締結日(締結済みの場合)</span><input type="date" name="signed_on" className={fieldCls} /></label>
@@ -80,15 +80,15 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
         <h2 className="font-semibold">ファイル・バージョン</h2>
         <ul className="divide-y text-sm">
           {(files ?? []).map((f) => (
-            <li key={f.id} className="flex items-center justify-between py-2">
-              <span><Badge className="mr-2">{KIND_LABEL[f.kind]}</Badge>{f.file_name} <span className="text-neutral-500">v{f.version}</span></span>
+            <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+              <span className="min-w-0 break-all"><Badge className="mr-2">{KIND_LABEL[f.kind]}</Badge>{f.file_name} <span className="text-neutral-500">v{f.version}</span></span>
               <a className="text-blue-700 underline" href={`/files/${f.id}`}>ダウンロード</a>
             </li>
           ))}
           {!files?.length && <li className="py-2 text-neutral-500">ファイルがありません</li>}
         </ul>
-        <form action={uploadContractFile.bind(null, id)} className="flex flex-wrap items-end gap-2 text-sm">
-          <select name="kind" className={fieldCls + " max-w-[10rem]"}>
+        <form action={uploadContractFile.bind(null, id)} className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-end">
+          <select name="kind" className={fieldCls + " sm:max-w-[10rem]"}>
             <option value="imported">取込(Word/PDF)</option><option value="signed">締結済みPDF</option>
             <option value="evidence">証跡</option><option value="attachment">添付</option>
           </select>
@@ -103,7 +103,7 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
         <Card className="space-y-3">
           <h2 className="font-semibold">下書きを編集(新バージョンとして保存)</h2>
           <form action={saveDraftVersion.bind(null, id)} className="space-y-3">
-            <textarea name="body" rows={16} defaultValue={draftText} className={fieldCls + " font-mono"} />
+            <textarea name="body" rows={14} defaultValue={draftText} className={fieldCls + " font-mono"} />
             <Button type="submit">新バージョンを保存(Word)</Button>
           </form>
         </Card>
@@ -113,7 +113,7 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
         <h2 className="font-semibold">AI契約書レビュー</h2>
         <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{AI_DISCLAIMER}</p>
         {reviewable.length > 0 ? (
-          <form action={startReview.bind(null, id)} className="flex flex-wrap items-end gap-2 text-sm">
+          <form action={startReview.bind(null, id)} className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-end">
             <label className="space-y-1"><span className="block text-xs">対象ファイル</span>
               <select name="file_id" className={fieldCls}>{reviewable.map((f) => <option key={f.id} value={f.id}>{f.file_name} v{f.version}</option>)}</select></label>
             <label className="space-y-1"><span className="block text-xs">比較する自社標準契約書(任意)</span>
@@ -130,7 +130,7 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
             <ul className="space-y-2">
               {[...(r.review_findings ?? [])].sort((a, b) => "hml".indexOf(a.severity[0]) - "hml".indexOf(b.severity[0])).map((f) => (
                 <li key={f.id} className={`rounded-md border p-2 text-sm ${f.resolved ? "opacity-50" : ""}`}>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded px-2 py-0.5 text-xs ${SEV[f.severity]}`}>{f.severity}</span>
                     <Badge>{KIND_JA[f.kind]}</Badge>
                     {f.clause_ref && <span className="text-xs text-neutral-600">{f.clause_ref}</span>}
@@ -138,7 +138,7 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
                       <button className="text-xs underline">{f.resolved ? "未対応に戻す" : "対応済みにする"}</button>
                     </form>
                   </div>
-                  {f.quote && <blockquote className="mt-1 border-l-2 pl-2 text-neutral-700">「{f.quote}」</blockquote>}
+                  {f.quote && <blockquote className="mt-1 break-words border-l-2 pl-2 text-neutral-700">「{f.quote}」</blockquote>}
                   <p className="mt-1">{f.reason}</p>
                   {f.suggestion && <p className="mt-1 rounded bg-green-50 p-2 text-green-900"><b>修正案:</b> {f.suggestion}</p>}
                 </li>
@@ -151,9 +151,9 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
       <Card className="space-y-3">
         <h2 className="font-semibold">外部システムID</h2>
         <ul className="text-sm">{(links ?? []).map((l) => <li key={l.id}>{l.system_name}: {l.external_id}</li>)}</ul>
-        <form action={addExternalLink.bind(null, id)} className="flex flex-wrap gap-2 text-sm">
-          <input name="system_name" required placeholder="システム名(例: sfa)" className={fieldCls + " max-w-[12rem]"} />
-          <input name="external_id" required placeholder="外部ID" className={fieldCls + " max-w-[14rem]"} />
+        <form action={addExternalLink.bind(null, id)} className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+          <input name="system_name" required placeholder="システム名(例: sfa)" className={fieldCls + " sm:max-w-[12rem]"} />
+          <input name="external_id" required placeholder="外部ID" className={fieldCls + " sm:max-w-[14rem]"} />
           <Button type="submit">紐づけ</Button>
         </form>
       </Card>
@@ -162,10 +162,10 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
         <h2 className="font-semibold">アラート</h2>
         <p className="text-xs text-neutral-500">満了・解約通知期限・自動更新は、契約情報の日付から自動で設定されます(90/30/7日前)。</p>
         <ul className="text-sm">{(alerts ?? []).map((a) => <li key={a.id}>{a.due_date}:{a.label}</li>)}</ul>
-        <form action={addCustomAlert.bind(null, id)} className="flex flex-wrap items-end gap-2 text-sm">
-          <input name="label" required placeholder="内容(例: 価格改定協議)" className={fieldCls + " max-w-[14rem]"} />
-          <input name="due_date" type="date" required className={fieldCls + " max-w-[10rem]"} />
-          <select name="recipients" multiple className={fieldCls + " max-w-[14rem]"} title="通知対象(複数選択可・未選択は自分)">
+        <form action={addCustomAlert.bind(null, id)} className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-end">
+          <input name="label" required placeholder="内容(例: 価格改定協議)" className={fieldCls + " sm:max-w-[14rem]"} />
+          <input name="due_date" type="date" required className={fieldCls + " sm:max-w-[10rem]"} />
+          <select name="recipients" multiple className={fieldCls + " sm:max-w-[14rem]"} title="通知対象(複数選択可・未選択は自分)">
             {(people ?? []).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
           </select>
           <Button type="submit">任意期限を追加</Button>

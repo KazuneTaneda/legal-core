@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const fieldCls =
-  "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-neutral-400";
+  "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-base outline-none focus:ring-2 focus:ring-neutral-400 sm:text-sm";
 
 /** 契約の部門種別(プルダウンの選択肢と表示名) */
 export const BUSINESS_UNITS = [

@@ -25,7 +25,7 @@ export default async function ApiClientsPage({ searchParams }: { searchParams: P
       <Card>
         <ul className="divide-y text-sm">
           {(clients ?? []).map((c) => (
-            <li key={c.id} className="flex items-center justify-between py-2">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>{c.name}({c.scopes.join(", ")}){!c.active && "【無効】"}</span>
               {c.active && <form action={deactivateApiClient.bind(null, c.id)}><Button variant="outline" type="submit">無効化</Button></form>}
             </li>
