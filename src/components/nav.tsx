@@ -9,15 +9,19 @@ const ITEMS = [
   { href: "/consultations", label: "弁護士相談" },
   { href: "/lawyers", label: "顧問弁護士" },
   { href: "/alerts", label: "アラート" },
+];
+const ADMIN_ITEMS = [
+  { href: "/admin/members", label: "メンバー" },
   { href: "/admin/api-clients", label: "API" },
 ];
 
 /** スマホでは横スクロールのタブ、PCでは通常のナビ。現在地をハイライト。 */
-export function Nav() {
+export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
   const path = usePathname();
+  const items = isAdmin ? [...ITEMS, ...ADMIN_ITEMS] : ITEMS;
   return (
     <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 text-sm font-medium [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-      {ITEMS.map((i) => {
+      {items.map((i) => {
         const active = path === i.href || path.startsWith(i.href + "/");
         return (
           <Link

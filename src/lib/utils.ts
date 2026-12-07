@@ -8,6 +8,14 @@ export function cn(...inputs: ClassValue[]) {
 export const fieldCls =
   "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-base outline-none focus:ring-2 focus:ring-neutral-400 sm:text-sm";
 
+/** メンバーの役割 */
+export const ROLES = [
+  { value: "member", label: "一般" },
+  { value: "manager", label: "管理職" },
+  { value: "legal", label: "法務" },
+  { value: "admin", label: "管理者" },
+] as const;
+
 /** 契約の部門種別(プルダウンの選択肢と表示名) */
 export const BUSINESS_UNITS = [
   { value: "recruit_consulting", label: "採用コンサルティング事業部" },

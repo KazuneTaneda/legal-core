@@ -9,6 +9,7 @@ export async function requireUser() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  if (user.user_metadata?.must_change_password === true) redirect("/account/password");
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, display_name, role, department_id, active")

@@ -25,6 +25,14 @@ export async function middleware(request: NextRequest) {
     loginUrl.pathname = "/login";
     return NextResponse.redirect(loginUrl);
   }
+  // 一時パスワードのままのユーザーは、パスワード変更が済むまで他のページを使えない
+  const path = request.nextUrl.pathname;
+  if (user?.user_metadata?.must_change_password === true && path !== "/account/password" && path !== "/auth/signout") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/account/password";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
   return response;
 }
 
