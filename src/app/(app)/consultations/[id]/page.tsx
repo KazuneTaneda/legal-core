@@ -205,6 +205,8 @@ async function LawyerView({ id, c, supabase }: { id: string; c: { title: string;
         </ul>
         <form action={addLawyerAnswer.bind(null, id)} className="space-y-2 text-sm">
           <textarea name="body" required rows={6} placeholder="回答・ご意見を入力" className={fieldCls} />
+          <label className="block space-y-1"><span className="font-medium">資料を添付(Word/PDF、複数可・1ファイル20MBまで)</span>
+            <input type="file" name="files" multiple accept=".docx,.pdf" className="block" /></label>
           <Button type="submit">回答を送信</Button>
         </form>
       </Card>
