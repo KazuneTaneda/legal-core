@@ -43,7 +43,8 @@ export async function inviteMember(_prev: PwResult, formData: FormData): Promise
   if (error || !data.user) {
     return { ok: false, error: /already|registered|exists/i.test(error?.message ?? "") ? "このメールアドレスは既に登録されています" : "招待に失敗しました" };
   }
-  const { error: pErr } = await admin.from("profiles").update({ role, department_id: department_id ?? null, display_name: name }).eq("id", data.user.id);
+  // 管理者が招待した人は有効にする(Authの作成時にトリガーがapp_metadataを読めず、無効になることがあるため明示する)
+  const { error: pErr } = await admin.from("profiles").update({ role, department_id: department_id ?? null, display_name: name, active: true }).eq("id", data.user.id);
   if (pErr) return { ok: false, error: "アカウントは作成されましたが、役割の設定に失敗しました。メンバー一覧で設定してください" };
   await audit({ action: "member.invite", targetType: "user", targetId: data.user.id, actorId: user.id, detail: { role } });
   revalidatePath("/admin/members");
