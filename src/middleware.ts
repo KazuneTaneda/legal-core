@@ -35,7 +35,7 @@ export async function middleware(request: NextRequest) {
   }
   // 社外弁護士は、割り当てられた相談まわりのページ以外は使えない(DB側のRLSでも別途ブロック済み)
   if (user?.app_metadata?.role === "lawyer") {
-    const allowed = ["/consultations", "/consultations-files", "/files", "/account/password", "/auth/signout", "/login"];
+    const allowed = ["/consultations", "/consultations-files", "/archive", "/files", "/account/password", "/auth/signout", "/login"];
     if (!allowed.some((p) => path === p || path.startsWith(p + "/"))) {
       const u = request.nextUrl.clone();
       u.pathname = "/consultations";

@@ -174,3 +174,13 @@ export async function saveDraftVersion(id: string, formData: FormData) {
   await audit({ action: "draft.version", targetType: "contract", targetId: id, actorId: user.id });
   revalidatePath(`/contracts/${id}`);
 }
+
+/** 社外弁護士への開示(閲覧のみ)の切り替え。法務・管理者のみ。 */
+export async function setLawyerVisible(id: string, visible: boolean) {
+  const { supabase, user, profile } = await requireUser();
+  if (!isLegal(profile.role)) throw new Error("法務・管理者のみ実行できます");
+  const { error } = await supabase.from("contracts").update({ lawyer_visible: visible }).eq("id", id);
+  if (error) throw new Error("更新に失敗しました");
+  await audit({ action: "contract.lawyer_visible", targetType: "contract", targetId: id, actorId: user.id, detail: { visible } });
+  revalidatePath(`/contracts/${id}`);
+}

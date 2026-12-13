@@ -11,7 +11,7 @@ import { ContractFields } from "@/components/contract-form";
 import { CONTRACT_STATUS_LABEL, fieldCls } from "@/lib/utils";
 import {
   updateContract, setStatus, uploadContractFile, startReview, resolveFinding,
-  addExternalLink, addCustomAlert, saveDraftVersion,
+  addExternalLink, addCustomAlert, saveDraftVersion, setLawyerVisible,
 } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,12 @@ export default async function ContractDetail({ params }: { params: Promise<{ id:
         <Badge>{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
       </div>
 
+      {isLegal(profile.role) && (
+        <Card className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>社外弁護士への開示(閲覧のみ): <b>{c.lawyer_visible ? "開示中" : "非開示"}</b></span>
+          <form action={setLawyerVisible.bind(null, id, !c.lawyer_visible)}><Button variant="outline" type="submit">{c.lawyer_visible ? "開示をやめる" : "弁護士に開示する"}</Button></form>
+        </Card>
+      )}
       <Card className="space-y-3">
         <h2 className="font-semibold">契約情報</h2>
         {canEdit && (
