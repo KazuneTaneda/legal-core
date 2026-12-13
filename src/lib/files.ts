@@ -95,3 +95,30 @@ export async function saveConsultationFile(
   if (error) throw new Error("ファイル情報の保存に失敗しました(権限がない可能性があります)");
   return { id: data.id as string, duplicated: false };
 }
+
+/** 議事録の添付。呼び出し側で議事録の閲覧権限(法務/管理者)を確認済みであること。 */
+export async function saveMinuteFile(
+  userClient: SupabaseClient,
+  userId: string,
+  minuteId: string,
+  file: { name: string; type: string; bytes: Buffer },
+) {
+  const lower = file.name.toLowerCase();
+  if (!ALLOWED.some((e) => lower.endsWith(e))) throw new Error("対応形式は Word(.docx)・PDF・テキストです");
+  if (file.bytes.length > MAX_BYTES) throw new Error("ファイルサイズは20MBまでです");
+  if (file.bytes.length === 0) throw new Error("空のファイルです");
+  const sha256 = createHash("sha256").update(file.bytes).digest("hex");
+  const { data: existing } = await userClient.from("meeting_minute_files").select("id")
+    .eq("minute_id", minuteId).eq("sha256", sha256).maybeSingle();
+  if (existing) return;
+  const safe = file.name.replace(/[^\w.\-぀-ヿ一-龯]/g, "_");
+  const storagePath = `minutes/${minuteId}/${sha256.slice(0, 16)}-${safe}`;
+  const { error: upErr } = await createAdminClient().storage.from(BUCKET).upload(storagePath, file.bytes, {
+    contentType: file.type || "application/octet-stream", upsert: false,
+  });
+  if (upErr && !/exists/i.test(upErr.message)) throw new Error("ファイル保存に失敗しました");
+  const { error } = await userClient.from("meeting_minute_files").insert({
+    minute_id: minuteId, storage_path: storagePath, file_name: file.name, mime_type: file.type, sha256, uploaded_by: userId,
+  });
+  if (error) throw new Error("ファイル情報の保存に失敗しました(権限がない可能性があります)");
+}
