@@ -12,6 +12,7 @@ const schema = z.object({
   phone: z.preprocess(blank, z.string().max(50).optional()),
   email: z.preprocess(blank, z.string().email("メールアドレスの形式が正しくありません").optional()),
   notes: z.preprocess(blank, z.string().max(1000).optional()),
+  user_id: z.preprocess(blank, z.string().uuid().optional()),
 });
 
 export async function saveLawyer(id: string | null, formData: FormData) {
@@ -19,10 +20,10 @@ export async function saveLawyer(id: string | null, formData: FormData) {
   if (!isLegal(profile.role)) throw new Error("顧問弁護士の登録は法務・管理者のみです");
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
-  const v = { address: null, phone: null, email: null, notes: null, ...parsed.data };
+  const v = { address: null, phone: null, email: null, notes: null, user_id: null, ...parsed.data };
   const q = id ? supabase.from("advisory_lawyers").update(v).eq("id", id) : supabase.from("advisory_lawyers").insert(v);
   const { error } = await q;
-  if (error) throw new Error("保存に失敗しました");
+  if (error) throw new Error(error.code === "23505" ? "そのログインアカウントは別の弁護士に紐づいています" : "保存に失敗しました");
   await audit({ action: id ? "lawyer.update" : "lawyer.create", targetType: "lawyer", targetId: id ?? undefined, actorId: user.id });
   revalidatePath("/lawyers");
 }

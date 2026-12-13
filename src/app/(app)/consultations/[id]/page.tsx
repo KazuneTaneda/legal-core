@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser, isLawyer } from "@/lib/session";
 import { AI_DISCLAIMER } from "@/lib/ai/provider";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fieldCls } from "@/lib/utils";
 import { PRIORITY_LABEL } from "@/lib/review";
-import { addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion } from "../actions";
+import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -15,9 +15,10 @@ const K: Record<string, string> = { question: "相談", lawyer_answer: "弁護�
 
 export default async function ConsultationDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const { supabase, profile } = await requireUser();
   const { data: c } = await supabase.from("consultations").select("*").eq("id", id).single();
   if (!c) notFound();
+  if (isLawyer(profile.role)) return <LawyerView id={id} c={c} supabase={supabase} />;
   const { data: entries } = await supabase.from("consultation_entries").select("*").eq("consultation_id", id).order("created_at");
   const [{ data: cfiles }, { data: requests }, { data: contractList }, { data: templateList }, { data: lawyerList }] = await Promise.all([
     supabase.from("consultation_files").select("id, file_name, created_at").eq("consultation_id", id).order("created_at"),
@@ -144,6 +145,62 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           <form action={setConsultationStatus.bind(null, id, "closed")}><Button variant="outline" type="submit">完了にする</Button></form>
           <form action={setConsultationStatus.bind(null, id, "open")}><Button variant="outline" type="submit">対応中に戻す</Button></form>
         </div>
+      </Card>
+    </div>
+  );
+}
+
+type Sb = Awaited<ReturnType<typeof requireUser>>["supabase"];
+const PRI = PRIORITY_LABEL as Record<string, string>;
+
+/** 社外弁護士向けの閲覧専用ビュー(依頼内容・資料の確認と、回答の記入のみ) */
+async function LawyerView({ id, c, supabase }: { id: string; c: { title: string; body: string; concerns: string | null; priority: string; desired_deadline: string | null; contract_id: string | null; status: string }; supabase: Sb }) {
+  const [{ data: entries }, { data: cfiles }, { data: requests }] = await Promise.all([
+    supabase.from("consultation_entries").select("id, kind, body, lawyer_name, created_at").eq("consultation_id", id).order("created_at"),
+    supabase.from("consultation_files").select("id, file_name").eq("consultation_id", id).order("created_at"),
+    supabase.from("lawyer_requests").select("id, version, body, created_at").eq("consultation_id", id).order("version", { ascending: false }).limit(1),
+  ]);
+  const { data: contract } = c.contract_id ? await supabase.from("contracts").select("id, title, contract_no").eq("id", c.contract_id).maybeSingle() : { data: null };
+  const { data: cfs } = contract ? await supabase.from("contract_files").select("id, file_name, kind").eq("contract_id", contract.id).order("created_at") : { data: null };
+  const req = requests?.[0];
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">{c.title}</h1>
+      <p className="text-sm text-neutral-600">優先度: {PRI[c.priority] ?? c.priority}{c.desired_deadline && `・希望回答期限: ${c.desired_deadline}`}</p>
+      <Card className="space-y-2 text-sm">
+        <h2 className="font-semibold">ご相談内容</h2>
+        <p className="whitespace-pre-wrap">{c.body}</p>
+        {c.concerns && (<><h3 className="pt-2 font-medium">懸念点・確認したいこと</h3><p className="whitespace-pre-wrap">{c.concerns}</p></>)}
+      </Card>
+      {req && (
+        <Card className="space-y-2 text-sm">
+          <h2 className="font-semibold">ご依頼書(v{req.version})</h2>
+          <pre className="whitespace-pre-wrap font-sans">{req.body}</pre>
+          <a className="text-blue-700 underline" href={`/consultations/${id}/request/${req.id}`}>Wordでダウンロード</a>
+        </Card>
+      )}
+      <Card className="space-y-2 text-sm">
+        <h2 className="font-semibold">資料</h2>
+        <ul>
+          {contract && (cfs ?? []).map((f) => <li key={f.id} className="flex flex-wrap justify-between gap-x-3 py-1.5"><span className="min-w-0 break-all">契約書: {contract.title}({f.file_name})</span><a className="text-blue-700 underline" href={`/files/${f.id}`}>ダウンロード</a></li>)}
+          {(cfiles ?? []).map((f) => <li key={f.id} className="flex flex-wrap justify-between gap-x-3 py-1.5"><span className="min-w-0 break-all">{f.file_name}</span><a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a></li>)}
+          {!cfiles?.length && !cfs?.length && <li className="text-neutral-500">なし</li>}
+        </ul>
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="font-semibold">経過・回答</h2>
+        <ul className="space-y-3 text-sm">
+          {(entries ?? []).map((e) => (
+            <li key={e.id} className="rounded-md border p-3">
+              <div className="mb-1 flex items-center gap-2"><Badge>{K[e.kind]}</Badge>{e.lawyer_name && <span>{e.lawyer_name}</span>}<span className="text-xs text-neutral-500">{new Date(e.created_at).toLocaleString("ja-JP")}</span></div>
+              <p className="whitespace-pre-wrap">{e.body}</p>
+            </li>
+          ))}
+        </ul>
+        <form action={addLawyerAnswer.bind(null, id)} className="space-y-2 text-sm">
+          <textarea name="body" required rows={6} placeholder="回答・ご意見を入力" className={fieldCls} />
+          <Button type="submit">回答を送信</Button>
+        </form>
       </Card>
     </div>
   );

@@ -7,9 +7,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   let isAdmin = false;
+  let isLawyer = false;
   if (user) {
     const { data: p } = await supabase.from("profiles").select("role").eq("id", user.id).single();
     isAdmin = p?.role === "admin";
+    isLawyer = p?.role === "lawyer";
   }
   return (
     <div className="min-h-screen bg-neutral-50">
@@ -23,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </div>
-        <Nav isAdmin={isAdmin} />
+        <Nav isAdmin={isAdmin} isLawyer={isLawyer} />
       </header>
       <main className="mx-auto max-w-6xl p-4 sm:p-6">{children}</main>
       <footer className="px-4 pb-6 text-center text-xs text-neutral-500 sm:px-6">

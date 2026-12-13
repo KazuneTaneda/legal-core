@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser, isLawyer } from "@/lib/session";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,9 +10,30 @@ import { createConsultation } from "./actions";
 export const dynamic = "force-dynamic";
 const ST: Record<string, string> = { open: "対応中", answered: "回答あり", closed: "完了" };
 
+function LawyerList({ list }: { list: { id: string; title: string; status: string; created_at: string }[] }) {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">ご相談一覧</h1>
+      <p className="text-sm text-neutral-600">あなたに割り当てられたご相談のみ表示されます。</p>
+      <Card>
+        <ul className="divide-y text-sm">
+          {list.map((c) => (
+            <li key={c.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2">
+              <Link className="text-blue-700 underline" href={`/consultations/${c.id}`}>{c.title}</Link>
+              <span className="flex items-center gap-2 text-neutral-500">{new Date(c.created_at).toLocaleDateString("ja-JP")}<Badge>{ST[c.status]}</Badge></span>
+            </li>
+          ))}
+          {!list.length && <li className="py-2 text-neutral-500">現在、割り当てられたご相談はありません</li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
 export default async function Consultations({ searchParams }: { searchParams: Promise<{ q?: string; contract?: string }> }) {
   const { q, contract } = await searchParams;
-  const supabase = await createClient();
+  const { supabase, profile } = await requireUser();
+  const lawyerView = isLawyer(profile.role);
   let ids: string[] | null = null;
   if (q) {
     // 過去の質問・弁護士回答の本文も横断検索
@@ -26,6 +47,7 @@ export default async function Consultations({ searchParams }: { searchParams: Pr
     query = query.or(`title.ilike.%${s}%,body.ilike.%${s}%${ids?.length ? `,id.in.(${ids.join(",")})` : ""}`);
   }
   const { data: list } = await query;
+  if (lawyerView) return <LawyerList list={list ?? []} />;
   const { data: lawyers } = await supabase.from("advisory_lawyers").select("id, firm_name, lawyer_name").eq("active", true).order("created_at");
   const { data: contracts } = await supabase.from("contracts").select("id, contract_no, title").order("created_at", { ascending: false }).limit(300);
   const { data: templates } = await supabase.from("templates").select("id, name").order("name");

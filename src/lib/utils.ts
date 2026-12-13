@@ -14,6 +14,7 @@ export const ROLES = [
   { value: "manager", label: "管理職" },
   { value: "legal", label: "法務" },
   { value: "admin", label: "管理者" },
+  { value: "lawyer", label: "弁護士(社外・割当された相談のみ)" },
 ] as const;
 
 /** 契約の部門種別(プルダウンの選択肢と表示名) */

@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 
 export type PwResult = { ok: true; email: string; password: string } | { ok: false; error: string } | null;
 
-const ROLE = z.enum(["admin", "legal", "manager", "member"]);
+const ROLE = z.enum(["admin", "legal", "manager", "member", "lawyer"]);
 
 async function requireAdmin() {
   const { user, profile } = await requireUser();
@@ -38,7 +38,7 @@ export async function inviteMember(_prev: PwResult, formData: FormData): Promise
   // app_metadata.invited は本人が改ざんできない。これが true のときだけ有効なアカウントになる(DBのトリガー)
   const { data, error } = await admin.auth.admin.createUser({
     email: email.toLowerCase(), password, email_confirm: true,
-    user_metadata: { name, must_change_password: true }, app_metadata: { invited: "true" },
+    user_metadata: { name, must_change_password: true }, app_metadata: role === "lawyer" ? { invited: "true", role: "lawyer" } : { invited: "true" },
   });
   if (error || !data.user) {
     return { ok: false, error: /already|registered|exists/i.test(error?.message ?? "") ? "このメールアドレスは既に登録されています" : "招待に失敗しました" };
@@ -76,7 +76,11 @@ export async function updateMember(id: string, formData: FormData) {
   const { error } = await admin.from("profiles").update({ role, department_id: dep || null, active }).eq("id", id);
   if (error) throw new Error("更新に失敗しました");
   // 無効化したら、ログイン自体もできないようにする
-  await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+  // app_metadata.role は本人が改ざんできない。弁護士のページ制限(ミドルウェア)の判定に使う
+  const { data: target } = await admin.auth.admin.getUserById(id);
+  const appMeta = { ...(target.user?.app_metadata ?? {}) } as Record<string, unknown>;
+  if (role === "lawyer") appMeta.role = "lawyer"; else delete appMeta.role;
+  await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h", app_metadata: appMeta });
   await audit({ action: "member.update", targetType: "user", targetId: id, actorId: user.id, detail: { role, active } });
   revalidatePath("/admin/members");
 }

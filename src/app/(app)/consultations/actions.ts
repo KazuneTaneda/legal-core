@@ -3,6 +3,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { summarizeConsultation, generateLawyerRequest } from "@/lib/review";
 import { saveConsultationFile, downloadFile } from "@/lib/files";
@@ -145,5 +146,20 @@ export async function aiSummarize(id: string) {
   const summary = await summarizeConsultation(c.title, c.body);
   await supabase.from("consultations").update({ ai_summary: summary }).eq("id", id);
   await audit({ action: "consultation.ai_summary", targetType: "consultation", targetId: id, actorId: user.id });
+  revalidatePath(`/consultations/${id}`);
+}
+
+/** 社外弁護士の回答。割り当て済みの相談にだけ書ける(RLSで強制)。ステータス更新はRLS通過後にサーバーで行う。 */
+export async function addLawyerAnswer(id: string, formData: FormData) {
+  const { supabase, user, profile } = await requireUser();
+  if (profile.role !== "lawyer") throw new Error("弁護士ロールのみ実行できます");
+  const body = z.string().min(1).max(20000).parse(formData.get("body"));
+  const { data: me } = await supabase.from("advisory_lawyers").select("lawyer_name").eq("user_id", user.id).maybeSingle();
+  const { error } = await supabase.from("consultation_entries").insert({
+    consultation_id: id, kind: "lawyer_answer", body, lawyer_name: me?.lawyer_name ?? profile.display_name, created_by: user.id,
+  });
+  if (error) throw new Error("回答の送信に失敗しました(この相談は割り当てられていない可能性があります)");
+  await createAdminClient().from("consultations").update({ status: "answered" }).eq("id", id);
+  await audit({ action: "consultation.lawyer_answer", targetType: "consultation", targetId: id, actorId: user.id });
   revalidatePath(`/consultations/${id}`);
 }

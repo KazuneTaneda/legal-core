@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = "admin" | "legal" | "manager" | "member";
+export type Role = "admin" | "legal" | "manager" | "member" | "lawyer";
 
 /** ログイン必須。未ログイン/無効ユーザーは /login へ。 */
 export async function requireUser() {
@@ -19,4 +19,5 @@ export async function requireUser() {
   return { supabase, user, profile: profile as typeof profile & { role: Role } };
 }
 
+export const isLawyer = (role: Role) => role === "lawyer";
 export const isLegal = (role: Role) => role === "admin" || role === "legal";
