@@ -3,6 +3,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
+import { sendMail } from "@/lib/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { summarizeConsultation, generateLawyerRequest } from "@/lib/review";
@@ -161,5 +162,22 @@ export async function addLawyerAnswer(id: string, formData: FormData) {
   if (error) throw new Error("回答の送信に失敗しました(この相談は割り当てられていない可能性があります)");
   await createAdminClient().from("consultations").update({ status: "answered" }).eq("id", id);
   await audit({ action: "consultation.lawyer_answer", targetType: "consultation", targetId: id, actorId: user.id });
+  revalidatePath(`/consultations/${id}`);
+}
+
+/** 担当の顧問弁護士へ「相談が届いています」とメールで知らせる。内容は載せず、ログインURLのみ。ボタンを押したときだけ送信。 */
+export async function notifyLawyerByEmail(id: string) {
+  const { supabase, user, profile } = await requireUser();
+  if (profile.role === "lawyer") throw new Error("この操作はできません");
+  const { data: c } = await supabase.from("consultations").select("priority, desired_deadline, advisory_lawyer_id").eq("id", id).single();
+  if (!c?.advisory_lawyer_id) throw new Error("相談先の顧問弁護士を選択して保存してください");
+  const { data: l } = await supabase.from("advisory_lawyers").select("lawyer_name, email").eq("id", c.advisory_lawyer_id).single();
+  if (!l?.email) throw new Error("顧問弁護士のメールアドレスが登録されていません");
+  const base = process.env.APP_URL ?? "https://legal-core-kappa.vercel.app";
+  const pri = ({ low: "低", normal: "通常", high: "高" } as Record<string, string>)[c.priority] ?? c.priority;
+  await sendMail(l.email, "【ご相談】新しいご相談が届いています",
+    `${l.lawyer_name} 先生\n\nいつもお世話になっております。\n新しいご相談が届いております。\n\n優先度: ${pri}\n希望回答期限: ${c.desired_deadline ?? "指定なし"}\n\n内容は、下記よりログインのうえご確認ください。\n${base}/consultations/${id}\n\n※本メールには相談の内容は含まれていません。\n※本システムのAI出力は法的な最終判断ではありません。\n`);
+  await supabase.from("consultation_entries").insert({ consultation_id: id, kind: "action", body: `${l.lawyer_name}先生へメールで通知しました`, created_by: user.id });
+  await audit({ action: "consultation.notify_lawyer", targetType: "consultation", targetId: id, actorId: user.id });
   revalidatePath(`/consultations/${id}`);
 }

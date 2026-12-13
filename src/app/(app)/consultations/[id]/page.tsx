@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { fieldCls } from "@/lib/utils";
 import { PRIORITY_LABEL } from "@/lib/review";
-import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion } from "../actions";
+import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion, notifyLawyerByEmail } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -42,6 +42,12 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
       {lawyer && (
         <p className="rounded-md bg-neutral-100 p-3 text-sm">相談先: {lawyer.firm_name}/{lawyer.lawyer_name}
           {lawyer.phone && `・TEL ${lawyer.phone}`}{lawyer.email && `・${lawyer.email}`}{lawyer.address && `・${lawyer.address}`}</p>
+      )}
+      {lawyer?.email && (
+        <form action={notifyLawyerByEmail.bind(null, id)} className="flex flex-wrap items-center gap-3 text-sm">
+          <Button type="submit">{lawyer.lawyer_name}先生にメールで通知する</Button>
+          <span className="text-xs text-neutral-500">「相談が届いています」とログインURLだけを送ります(相談内容は載りません)。押したときだけ送信されます。</span>
+        </form>
       )}
       {contract && <p className="text-sm">関連契約: <Link className="text-blue-700 underline" href={`/contracts/${contract.id}`}>{contract.contract_no} {contract.title}</Link>(契約書はこちらから参照・添付確認)</p>}
       <Card className="space-y-3">
