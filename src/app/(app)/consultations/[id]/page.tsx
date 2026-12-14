@@ -5,6 +5,7 @@ import { AI_DISCLAIMER } from "@/lib/ai/provider";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ShareLink } from "@/components/share-link";
 import { fieldCls } from "@/lib/utils";
 import { PRIORITY_LABEL } from "@/lib/review";
 import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion, notifyLawyerByEmail } from "../actions";
@@ -43,6 +44,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
         <p className="rounded-md bg-neutral-100 p-3 text-sm">相談先: {lawyer.firm_name}/{lawyer.lawyer_name}
           {lawyer.phone && `・TEL ${lawyer.phone}`}{lawyer.email && `・${lawyer.email}`}{lawyer.address && `・${lawyer.address}`}</p>
       )}
+      <ShareLink path={`/consultations/${id}`} lawyerName={lawyer?.lawyer_name} />
       {lawyer?.email && (
         <form action={notifyLawyerByEmail.bind(null, id)} className="flex flex-wrap items-center gap-3 text-sm">
           <Button type="submit">{lawyer.lawyer_name}先生にメールで通知する</Button>
