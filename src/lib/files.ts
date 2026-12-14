@@ -7,6 +7,14 @@ const BUCKET = "contracts";
 const MAX_BYTES = 20 * 1024 * 1024;
 const ALLOWED = [".docx", ".pdf", ".txt"];
 
+/** 保存先の名前はASCIIのみ(日本語などの文字は保存先で拒否されるため)。元のファイル名はDBに保持し、ダウンロード時に使う。 */
+function storageName(name: string) {
+  const dot = name.lastIndexOf(".");
+  const ext = dot >= 0 ? name.slice(dot).toLowerCase().replace(/[^a-z0-9.]/g, "") : "";
+  const base = (dot >= 0 ? name.slice(0, dot) : name).replace(/[^A-Za-z0-9_-]/g, "_").replace(/_+/g, "_").slice(0, 60);
+  return `${base || "file"}${ext}`;
+}
+
 export type FileKind = "draft" | "imported" | "signed" | "evidence" | "attachment";
 
 /**
@@ -35,7 +43,7 @@ export async function saveContractFile(
     .order("version", { ascending: false }).limit(1).maybeSingle();
   const version = (last?.version ?? 0) + 1;
 
-  const safe = file.name.replace(/[^\w.\-぀-ヿ一-龯]/g, "_");
+  const safe = storageName(file.name);
   const storagePath = `${contractId}/${sha256.slice(0, 16)}-${safe}`;
   const admin = createAdminClient();
   const { error: upErr } = await admin.storage.from(BUCKET).upload(storagePath, file.bytes, {
@@ -82,7 +90,7 @@ export async function saveConsultationFile(
     .eq("consultation_id", consultationId).eq("sha256", sha256).maybeSingle();
   if (existing) return { id: existing.id as string, duplicated: true };
 
-  const safe = file.name.replace(/[^\w.\-぀-ヿ一-龯]/g, "_");
+  const safe = storageName(file.name);
   const storagePath = `consultations/${consultationId}/${sha256.slice(0, 16)}-${safe}`;
   const { error: upErr } = await createAdminClient().storage.from(BUCKET).upload(storagePath, file.bytes, {
     contentType: file.type || "application/octet-stream", upsert: false,
@@ -111,7 +119,7 @@ export async function saveMinuteFile(
   const { data: existing } = await userClient.from("meeting_minute_files").select("id")
     .eq("minute_id", minuteId).eq("sha256", sha256).maybeSingle();
   if (existing) return;
-  const safe = file.name.replace(/[^\w.\-぀-ヿ一-龯]/g, "_");
+  const safe = storageName(file.name);
   const storagePath = `minutes/${minuteId}/${sha256.slice(0, 16)}-${safe}`;
   const { error: upErr } = await createAdminClient().storage.from(BUCKET).upload(storagePath, file.bytes, {
     contentType: file.type || "application/octet-stream", upsert: false,

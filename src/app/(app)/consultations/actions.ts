@@ -159,11 +159,11 @@ export async function addLawyerAnswer(id: string, formData: FormData) {
   const { data: mine } = await supabase.from("consultations").select("id").eq("id", id).maybeSingle();
   if (!mine) throw new Error("この相談は割り当てられていません");
   const { data: me } = await supabase.from("advisory_lawyers").select("lawyer_name").eq("user_id", user.id).maybeSingle();
+  await attachFiles(supabase, user.id, id, formData);
   const { error } = await supabase.from("consultation_entries").insert({
     consultation_id: id, kind: "lawyer_answer", body, lawyer_name: me?.lawyer_name ?? profile.display_name, created_by: user.id,
   });
   if (error) throw new Error("回答の送信に失敗しました(この相談は割り当てられていない可能性があります)");
-  await attachFiles(supabase, user.id, id, formData);
   await createAdminClient().from("consultations").update({ status: "answered" }).eq("id", id);
   await audit({ action: "consultation.lawyer_answer", targetType: "consultation", targetId: id, actorId: user.id });
   revalidatePath(`/consultations/${id}`);
