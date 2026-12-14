@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShareLink } from "@/components/share-link";
+import { NotifyForm } from "@/components/notify-form";
+import { mailConfigured } from "@/lib/mail";
 import { fieldCls } from "@/lib/utils";
 import { PRIORITY_LABEL } from "@/lib/review";
 import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateConsultationInfo, uploadConsultationFile, generateRequest, saveRequestVersion, notifyLawyerByEmail } from "../actions";
@@ -45,12 +47,9 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
           {lawyer.phone && `・TEL ${lawyer.phone}`}{lawyer.email && `・${lawyer.email}`}{lawyer.address && `・${lawyer.address}`}</p>
       )}
       <ShareLink path={`/consultations/${id}`} lawyerName={lawyer?.lawyer_name} />
-      {lawyer?.email && (
-        <form action={notifyLawyerByEmail.bind(null, id)} className="flex flex-wrap items-center gap-3 text-sm">
-          <Button type="submit">{lawyer.lawyer_name}先生にメールで通知する</Button>
-          <span className="text-xs text-neutral-500">「相談が届いています」とログインURLだけを送ります(相談内容は載りません)。押したときだけ送信されます。</span>
-        </form>
-      )}
+      {lawyer?.email && (mailConfigured()
+        ? <NotifyForm action={notifyLawyerByEmail.bind(null, id)} label={`${lawyer.lawyer_name}先生にメールで通知する`} />
+        : <p className="text-xs text-neutral-500">メールでの通知は、送信設定(管理者作業)が済むと使えます。いまは上の「LINEで送る」をお使いください。</p>)}
       {contract && <p className="text-sm">関連契約: <Link className="text-blue-700 underline" href={`/contracts/${contract.id}`}>{contract.contract_no} {contract.title}</Link>(契約書はこちらから参照・添付確認)</p>}
       <Card className="space-y-3">
         <h2 className="font-semibold">相談の設定・添付資料</h2>
