@@ -26,7 +26,10 @@ export async function sendMail(to: string, subject: string, text: string) {
     });
     try {
       await transport.sendMail({ from, to, subject, text });
-    } catch {
+    } catch (e) {
+      // 原因調査用の記録。パスワード等の秘密情報は含めない(エラーの種類・応答コードのみ)
+      const err = e as { code?: string; command?: string; responseCode?: number; response?: string };
+      console.error("SMTP send failed", { code: err.code, command: err.command, responseCode: err.responseCode, response: String(err.response ?? "").slice(0, 200), host: process.env.SMTP_HOST, port, user: process.env.SMTP_USER });
       throw new Error("メール送信に失敗しました(SMTPのログイン情報を確認してください)");
     }
     return;
