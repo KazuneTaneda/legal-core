@@ -1,17 +1,40 @@
 import "server-only";
+import nodemailer from "nodemailer";
 
-/** メール送信(Resend)。APIキーは環境変数 RESEND_API_KEY(サーバー専用)。未設定なら送信しない。 */
+/**
+ * メール送信。次のどちらかを環境変数で設定する(秘密情報はサーバー専用。NEXT_PUBLIC_ は付けない)。
+ *  A) SMTP(Gmail/Google Workspace など): SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
+ *  B) Resend: RESEND_API_KEY, MAIL_FROM
+ * 両方ある場合はSMTPを優先する。
+ */
+const smtpConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.MAIL_FROM);
+const resendConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+
 export function mailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+  return smtpConfigured() || resendConfigured();
 }
 
 export async function sendMail(to: string, subject: string, text: string) {
-  const key = process.env.RESEND_API_KEY;
   const from = process.env.MAIL_FROM;
-  if (!key || !from) throw new Error("メール送信の設定(RESEND_API_KEY / MAIL_FROM)が未設定です");
+  if (!mailConfigured() || !from) throw new Error("メール送信の設定が未設定です");
+
+  if (smtpConfigured()) {
+    const port = Number(process.env.SMTP_PORT ?? 465);
+    const transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST, port, secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+    try {
+      await transport.sendMail({ from, to, subject, text });
+    } catch {
+      throw new Error("メール送信に失敗しました(SMTPのログイン情報を確認してください)");
+    }
+    return;
+  }
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [to], subject, text }),
   });
   if (!res.ok) throw new Error(`メール送信に失敗しました(${res.status})`);
