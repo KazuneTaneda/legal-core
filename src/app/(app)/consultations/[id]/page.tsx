@@ -14,6 +14,18 @@ import { addLawyerAnswer, addEntry, aiSummarize, setConsultationStatus, updateCo
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+type FileItem = { id: string; file_name: string; created_at: string; uploader: unknown };
+const uploaderOf = (f: FileItem) => (Array.isArray(f.uploader) ? f.uploader[0] : f.uploader) as { display_name: string; role: string } | null;
+function FileRow({ f }: { f: FileItem }) {
+  const u = uploaderOf(f);
+  return (
+    <li className="flex flex-wrap justify-between gap-x-3 py-1.5">
+      <span className="min-w-0 break-all">{f.file_name}
+        <span className="block text-xs text-neutral-500">{u ? `${u.display_name}${u.role === "lawyer" ? "(弁護士)" : ""}が添付` : ""}・{new Date(f.created_at).toLocaleString("ja-JP")}</span></span>
+      <a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a>
+    </li>
+  );
+}
 const K: Record<string, string> = { question: "相談", lawyer_answer: "弁護士回答", action: "対応・修正履歴", note: "メモ" };
 
 export default async function ConsultationDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -24,13 +36,17 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
   if (isLawyer(profile.role)) return <LawyerView id={id} c={c} supabase={supabase} />;
   const { data: entries } = await supabase.from("consultation_entries").select("*").eq("consultation_id", id).order("created_at");
   const [{ data: cfiles }, { data: requests }, { data: contractList }, { data: templateList }, { data: lawyerList }] = await Promise.all([
-    supabase.from("consultation_files").select("id, file_name, created_at").eq("consultation_id", id).order("created_at"),
+    supabase.from("consultation_files").select("id, file_name, created_at, uploaded_by").eq("consultation_id", id).order("created_at"),
     supabase.from("lawyer_requests").select("id, version, body, ai_generated, created_at").eq("consultation_id", id).order("version", { ascending: false }),
     supabase.from("contracts").select("id, contract_no, title").order("created_at", { ascending: false }).limit(300),
     supabase.from("templates").select("id, name").order("name"),
     supabase.from("advisory_lawyers").select("id, firm_name, lawyer_name").eq("active", true).order("created_at"),
   ]);
   const latest = requests?.[0];
+  const upIds = [...new Set((cfiles ?? []).map((f) => f.uploaded_by).filter(Boolean))] as string[];
+  const { data: ups } = upIds.length ? await supabase.from("profiles").select("id, display_name, role").in("id", upIds) : { data: [] as { id: string; display_name: string; role: string }[] };
+  const upMap = new Map((ups ?? []).map((u) => [u.id, u]));
+  const withUp = (cfiles ?? []).map((f) => ({ ...f, uploader: upMap.get(f.uploaded_by ?? "") ?? null }));
   const { data: contract } = c.contract_id
     ? await supabase.from("contracts").select("id, title, contract_no").eq("id", c.contract_id).single()
     : { data: null };
@@ -85,7 +101,7 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
         <div className="space-y-2 border-t pt-3 text-sm">
           <h3 className="font-medium">添付資料(この相談に直接添付したもの)</h3>
           <ul>
-            {(cfiles ?? []).map((f) => <li key={f.id} className="flex flex-wrap justify-between gap-x-3 py-1.5"><span className="min-w-0 break-all">{f.file_name}</span><a className="text-blue-700 underline" href={`/consultations-files/${f.id}`}>ダウンロード</a></li>)}
+            {withUp.map((f) => <FileRow key={f.id} f={f} />)}
             {!cfiles?.length && <li className="text-neutral-500">なし</li>}
           </ul>
           <form action={uploadConsultationFile.bind(null, id)} className="flex flex-wrap items-center gap-2">
@@ -130,6 +146,12 @@ export default async function ConsultationDetail({ params }: { params: Promise<{
       </Card>
       <Card className="space-y-3">
         <h2 className="font-semibold">経過</h2>
+        {withUp.some((f) => uploaderOf(f)?.role === "lawyer") && (
+          <div className="rounded-md bg-emerald-50 p-3 text-sm">
+            <p className="mb-1 font-medium">弁護士が添付した資料</p>
+            <ul>{withUp.filter((f) => uploaderOf(f)?.role === "lawyer").map((f) => <FileRow key={f.id} f={f} />)}</ul>
+          </div>
+        )}
         <ul className="space-y-3 text-sm">
           {(entries ?? []).map((e) => (
             <li key={e.id} className="rounded-md border p-3">
